@@ -1,0 +1,1321 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Coding Robot Maze 2D — ภารกิจหุ่นยนต์นักคิด</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome CDN for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts: Kanit & Prompt -->
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;600;700;800&family=Prompt:wght@400;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --font-kanit: 'Kanit', sans-serif;
+            --font-prompt: 'Prompt', sans-serif;
+        }
+
+        body {
+            font-family: var(--font-prompt);
+            user-select: none;
+            -webkit-user-select: none;
+            overflow: hidden;
+            background-color: #0b132b;
+            color: #ffffff;
+        }
+
+        h1, h2, h3, .font-kanit {
+            font-family: var(--font-kanit);
+        }
+
+        /* Glassmorphism styling */
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.88);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 2px solid rgba(56, 189, 248, 0.35);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.4);
+        }
+
+        .glass-card {
+            background: rgba(30, 41, 59, 0.88);
+            backdrop-filter: blur(8px);
+            border: 2px solid rgba(255, 255, 255, 0.12);
+        }
+
+        /* Header question box standard */
+        .question-title {
+            font-size: clamp(12px, 1.3vw, 20px);
+            line-height: 1.25;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8), 0 0 10px rgba(56, 189, 248, 0.5);
+        }
+
+        /* Glowing animation effects */
+        .glow-cyan {
+            box-shadow: 0 0 20px rgba(6, 182, 212, 0.6);
+        }
+
+        .glow-green {
+            box-shadow: 0 0 25px rgba(34, 197, 94, 0.8);
+        }
+
+        .glow-red {
+            box-shadow: 0 0 25px rgba(239, 68, 68, 0.8);
+        }
+
+        /* Floating decoration animation */
+        @keyframes floatSlow {
+            0%, 100% { transform: translateY(0px) rotate(0deg); }
+            50% { transform: translateY(-12px) rotate(3deg); }
+        }
+
+        .animate-float {
+            animation: floatSlow 4s ease-in-out infinite;
+        }
+
+        @keyframes pulseGlow {
+            0%, 100% { opacity: 0.8; transform: scale(1); }
+            50% { opacity: 1; transform: scale(1.03); }
+        }
+
+        .animate-pulse-glow {
+            animation: pulseGlow 2s infinite;
+        }
+
+        /* Custom Scrollbar for Leaderboard */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.6);
+            border-radius: 8px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #38bdf8;
+            border-radius: 8px;
+        }
+
+        /* Button click feedback scale */
+        .btn-interact {
+            transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .btn-interact:hover {
+            transform: translateY(-2px) scale(1.01);
+            box-shadow: 0 8px 16px -4px rgba(56, 189, 248, 0.4);
+        }
+        .btn-interact:active {
+            transform: translateY(1px) scale(0.98);
+        }
+
+        /* Sequence step icon styling */
+        .step-badge {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0.08rem 0.2rem;
+            border-radius: 0.25rem;
+            font-weight: 700;
+            font-size: 0.65rem;
+            box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.2), 0 1px 3px rgba(0,0,0,0.3);
+            white-space: nowrap;
+        }
+    </style>
+</head>
+<body class="w-screen h-screen relative overflow-hidden bg-slate-950 flex flex-col justify-between">
+
+    <!-- 2D Canvas Container -->
+    <div id="canvas-container" class="absolute inset-0 z-0 flex items-center justify-center p-2 sm:p-6">
+        <canvas id="game2dCanvas" class="max-w-full max-h-full rounded-2xl shadow-2xl border-2 border-cyan-500/30 bg-slate-900"></canvas>
+    </div>
+
+    <!-- UI Overlay Layer -->
+    <div id="ui-layer" class="absolute inset-0 pointer-events-none z-10 flex flex-col justify-between p-2 sm:p-4">
+
+        <!-- Top Navigation / Question Header -->
+        <div id="game-header" class="w-full max-w-5xl mx-auto flex flex-col gap-1.5 pointer-events-auto transition-opacity duration-300 hidden">
+            
+            <!-- Top Status Bar -->
+            <div class="flex items-center justify-between gap-2">
+                <!-- Left: Player Info & Score -->
+                <div class="glass-panel px-3 py-1.5 rounded-xl flex items-center gap-2 border-cyan-500/40">
+                    <div class="w-8 h-8 rounded-lg bg-cyan-500/20 border border-cyan-400 flex items-center justify-center text-cyan-300 font-bold text-sm">
+                        <i class="fa-solid fa-robot"></i>
+                    </div>
+                    <div>
+                        <div id="display-player-name" class="text-[10px] text-cyan-300 font-semibold uppercase tracking-wider">ผู้เล่น</div>
+                        <div class="text-xs sm:text-sm font-bold text-white flex items-center gap-1.5">
+                            <span>คะแนน:</span>
+                            <span id="display-score" class="text-yellow-400 text-sm sm:text-base font-extrabold">0</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right: Level Progress & Controls -->
+                <div class="flex items-center gap-2">
+                    <div class="glass-panel px-3 py-1.5 rounded-xl border-cyan-500/40 text-center">
+                        <div class="text-[10px] text-cyan-300 font-semibold">ภารกิจที่</div>
+                        <div id="display-question-num" class="text-xs sm:text-sm font-bold text-cyan-100">1 / 10</div>
+                    </div>
+
+                    <button id="btn-toggle-sound" class="btn-interact w-9 h-9 glass-panel rounded-xl flex items-center justify-center text-cyan-300 hover:text-white text-base border-cyan-500/40">
+                        <i id="sound-icon" class="fa-solid fa-volume-high"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Question Header Box -->
+            <div class="glass-panel rounded-xl p-2 text-center border border-cyan-400/60 shadow-xl relative overflow-hidden bg-slate-900/90">
+                <div class="absolute inset-0 bg-gradient-to-r from-cyan-500/10 via-blue-500/10 to-indigo-500/10 pointer-events-none"></div>
+                <h1 id="question-text" class="question-title font-kanit font-extrabold text-white tracking-wide">
+                    ชุดคำสั่งใดพาหุ่นยนต์ไปถึงธง?
+                </h1>
+                
+                <!-- Progress Bar -->
+                <div class="w-full bg-slate-800/80 rounded-full h-1.5 mt-1.5 border border-slate-700/60 overflow-hidden">
+                    <div id="question-progress-bar" class="bg-gradient-to-r from-cyan-400 to-blue-500 h-full rounded-full transition-all duration-500" style="width: 10%;"></div>
+                </div>
+            </div>
+            
+            <!-- Result Feedback Banner -->
+            <div id="result-banner" class="hidden mx-auto py-1 px-4 rounded-lg font-kanit font-bold text-xs sm:text-sm text-center shadow-lg transition-all duration-300 transform scale-95">
+                <span id="result-text">อัลกอริทึมถูกต้อง!</span>
+            </div>
+        </div>
+
+        <!-- Bottom Command Sequence Options Panel (3 Columns Layout) -->
+        <div id="options-container" class="w-full max-w-4xl mx-auto pointer-events-auto transition-all duration-300 hidden">
+            <div class="text-center mb-1">
+                <span class="bg-slate-900/80 border border-cyan-500/30 text-cyan-300 text-[9px] font-semibold px-2 py-0.5 rounded-full shadow">
+                    <i class="fa-solid fa-keyboard mr-1"></i> เลือกชุดคำสั่ง (กดปุ่ม 1, 2 หรือ 3 บนคีย์บอร์ด)
+                </span>
+            </div>
+
+            <!-- 3 Columns Grid -->
+            <div class="grid grid-cols-3 gap-1.5 sm:gap-2">
+                <!-- Option A -->
+                <button id="btn-option-0" onclick="selectAnswer(0)" class="btn-interact glass-card p-1.5 rounded-lg text-left border border-slate-700 hover:border-cyan-400 focus:outline-none flex flex-col justify-between relative group">
+                    <div class="flex items-center justify-between w-full mb-0.5 border-b border-slate-700/60 pb-0.5">
+                        <span class="font-kanit font-extrabold text-cyan-400 text-[10px] sm:text-xs flex items-center gap-1">
+                            <span class="w-3.5 h-3.5 rounded bg-cyan-500/20 flex items-center justify-center text-[9px] border border-cyan-400/40">1</span>
+                            ข้อ A
+                        </span>
+                        <span class="hidden sm:inline text-[8px] text-slate-400 group-hover:text-cyan-300">กด [1]</span>
+                    </div>
+                    <div id="sequence-display-0" class="flex flex-wrap gap-0.5 items-center my-0.5 min-h-[22px]">
+                        <!-- Sequence badges injected dynamically -->
+                    </div>
+                </button>
+
+                <!-- Option B -->
+                <button id="btn-option-1" onclick="selectAnswer(1)" class="btn-interact glass-card p-1.5 rounded-lg text-left border border-slate-700 hover:border-cyan-400 focus:outline-none flex flex-col justify-between relative group">
+                    <div class="flex items-center justify-between w-full mb-0.5 border-b border-slate-700/60 pb-0.5">
+                        <span class="font-kanit font-extrabold text-cyan-400 text-[10px] sm:text-xs flex items-center gap-1">
+                            <span class="w-3.5 h-3.5 rounded bg-cyan-500/20 flex items-center justify-center text-[9px] border border-cyan-400/40">2</span>
+                            ข้อ B
+                        </span>
+                        <span class="hidden sm:inline text-[8px] text-slate-400 group-hover:text-cyan-300">กด [2]</span>
+                    </div>
+                    <div id="sequence-display-1" class="flex flex-wrap gap-0.5 items-center my-0.5 min-h-[22px]">
+                        <!-- Sequence badges injected dynamically -->
+                    </div>
+                </button>
+
+                <!-- Option C -->
+                <button id="btn-option-2" onclick="selectAnswer(2)" class="btn-interact glass-card p-1.5 rounded-lg text-left border border-slate-700 hover:border-cyan-400 focus:outline-none flex flex-col justify-between relative group">
+                    <div class="flex items-center justify-between w-full mb-0.5 border-b border-slate-700/60 pb-0.5">
+                        <span class="font-kanit font-extrabold text-cyan-400 text-[10px] sm:text-xs flex items-center gap-1">
+                            <span class="w-3.5 h-3.5 rounded bg-cyan-500/20 flex items-center justify-center text-[9px] border border-cyan-400/40">3</span>
+                            ข้อ C
+                        </span>
+                        <span class="hidden sm:inline text-[8px] text-slate-400 group-hover:text-cyan-300">กด [3]</span>
+                    </div>
+                    <div id="sequence-display-2" class="flex flex-wrap gap-0.5 items-center my-0.5 min-h-[22px]">
+                        <!-- Sequence badges injected dynamically -->
+                    </div>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Screen 1: Start Screen Overlay -->
+    <div id="start-screen" class="absolute inset-0 z-20 flex items-center justify-center p-3 bg-slate-950/85 backdrop-blur-md">
+        <div class="glass-panel w-full max-w-xl rounded-2xl p-5 border-2 border-cyan-400/40 shadow-2xl relative overflow-hidden my-auto max-h-[92vh] overflow-y-auto">
+            
+            <!-- Animated Decorative Icons -->
+            <div class="absolute -top-4 -right-4 text-cyan-500/20 text-7xl pointer-events-none animate-float">
+                <i class="fa-solid fa-robot"></i>
+            </div>
+            <div class="absolute -bottom-6 -left-6 text-blue-500/20 text-7xl pointer-events-none animate-float" style="animation-delay: -2s;">
+                <i class="fa-solid fa-cubes"></i>
+            </div>
+
+            <!-- Title Header -->
+            <div class="text-center relative z-10 mb-5">
+                <span class="inline-block bg-cyan-500/20 border border-cyan-400/50 text-cyan-300 text-xs font-bold px-3 py-1 rounded-full mb-2 shadow">
+                    🎓 สื่อการเรียนรู้วิทยาการคำนวณ ป.4
+                </span>
+                <h1 class="font-kanit font-black text-2xl sm:text-4xl text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-blue-400 to-indigo-300 drop-shadow-lg">
+                    Coding Robot Maze 2D
+                </h1>
+                <p class="font-kanit font-bold text-base sm:text-lg text-yellow-400 mt-0.5">
+                    ภารกิจหุ่นยนต์นักคิด 🤖✨
+                </p>
+                <p class="text-slate-300 text-xs sm:text-sm mt-1 max-w-md mx-auto">
+                    ฝึกการคิดเชิงลำดับขั้นตอน อัลกอริทึมเบื้องต้น และการแก้ปัญหาอย่างเป็นระบบ ด้วยการพาหุ่นยนต์ผ่านเขาวงกต 2D!
+                </p>
+            </div>
+
+            <!-- Player Input Form -->
+            <div class="space-y-3 max-w-md mx-auto relative z-10">
+                <div>
+                    <label for="player-name-input" class="block font-kanit font-bold text-cyan-300 text-xs sm:text-sm mb-1">
+                        <i class="fa-solid fa-user-astronaut mr-1"></i> ชื่อผู้เล่น / ชื่อฮีโร่นักคิด:
+                    </label>
+                    <input type="text" id="player-name-input" maxlength="15" placeholder="กรอกชื่อของคุณที่นี่..." class="w-full bg-slate-900/90 border border-slate-700 focus:border-cyan-400 rounded-xl px-3 py-2.5 text-xs sm:text-sm text-white placeholder-slate-500 font-semibold focus:outline-none focus:ring-2 focus:ring-cyan-400/50 transition">
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="flex flex-col sm:flex-row gap-2.5 pt-1">
+                    <button id="btn-start-game" onclick="startGame()" class="btn-interact flex-1 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-kanit font-extrabold text-base sm:text-lg py-2.5 px-5 rounded-xl shadow-lg border border-cyan-300/40 flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-play"></i> เริ่มภารกิจ!
+                    </button>
+                    <button onclick="toggleHowToPlayModal(true)" class="btn-interact bg-slate-800 hover:bg-slate-700 border border-slate-600 text-cyan-300 font-kanit font-bold px-4 py-2.5 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-book-open"></i> วิธีเล่น
+                    </button>
+                </div>
+            </div>
+
+            <!-- Leaderboard Preview -->
+            <div class="mt-6 pt-4 border-t border-slate-800 relative z-10">
+                <div class="flex items-center justify-between mb-2">
+                    <h3 class="font-kanit font-bold text-cyan-300 text-xs sm:text-sm flex items-center gap-1.5">
+                        <i class="fa-solid fa-trophy text-yellow-400"></i> ตารางอันดับยอดเยี่ยม (Top 10)
+                    </h3>
+                </div>
+                <div id="start-leaderboard-list" class="space-y-1.5 max-h-36 overflow-y-auto pr-1 text-xs">
+                    <!-- Leaderboard items injected dynamically -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Screen 2: How to Play Modal -->
+    <div id="howto-modal" class="hidden absolute inset-0 z-30 flex items-center justify-center p-3 bg-slate-950/85 backdrop-blur-md">
+        <div class="glass-panel w-full max-w-md rounded-2xl p-5 border border-cyan-400/50 shadow-2xl relative">
+            <h2 class="font-kanit font-extrabold text-xl text-cyan-300 mb-3 flex items-center gap-2 border-b border-slate-700 pb-2">
+                <i class="fa-solid fa-circle-question"></i> วิธีการเล่นเกม
+            </h2>
+            
+            <div class="space-y-2.5 text-slate-200 text-xs sm:text-sm">
+                <div class="flex gap-2.5 items-start">
+                    <span class="w-6 h-6 rounded-full bg-cyan-500/20 text-cyan-400 flex items-center justify-center font-bold flex-shrink-0 text-xs border border-cyan-400/40">1</span>
+                    <p>สังเกตเส้นทาง <strong class="text-cyan-300">หุ่นยนต์</strong> ทิศทางที่หันหน้า และ <strong class="text-yellow-400">ธงชัยชนะ</strong> ในตาราง 2D</p>
+                </div>
+                <div class="flex gap-2.5 items-start">
+                    <span class="w-6 h-6 rounded-full bg-cyan-500/20 text-cyan-400 flex items-center justify-center font-bold flex-shrink-0 text-xs border border-cyan-400/40">2</span>
+                    <p>พิจารณาตัวเลือก A, B, C แล้วเลือก <strong class="text-emerald-400">ชุดลำดับคำสั่งที่พาหุ่นยนต์ไปถึงธงได้สำเร็จ</strong></p>
+                </div>
+                <div class="flex gap-2.5 items-start">
+                    <span class="w-6 h-6 rounded-full bg-cyan-500/20 text-cyan-400 flex items-center justify-center font-bold flex-shrink-0 text-xs border border-cyan-400/40">3</span>
+                    <p>ความหมายของบล็อกคำสั่ง:</p>
+                </div>
+
+                <div class="grid grid-cols-3 gap-1.5 pl-8 text-center text-[10px] sm:text-xs">
+                    <div class="bg-blue-600/30 border border-blue-400/40 rounded-lg p-1.5">
+                        <div class="text-cyan-300 font-bold text-sm mb-0.5">↑</div>
+                        <div><strong>เดินหน้า</strong> (1 ช่อง)</div>
+                    </div>
+                    <div class="bg-amber-600/30 border border-amber-400/40 rounded-lg p-1.5">
+                        <div class="text-yellow-300 font-bold text-sm mb-0.5">↶</div>
+                        <div><strong>เลี้ยวซ้าย</strong> (90°)</div>
+                    </div>
+                    <div class="bg-purple-600/30 border border-purple-400/40 rounded-lg p-1.5">
+                        <div class="text-purple-300 font-bold text-sm mb-0.5">↷</div>
+                        <div><strong>เลี้ยวขวา</strong> (90°)</div>
+                    </div>
+                </div>
+
+                <div class="flex gap-2.5 items-start">
+                    <span class="w-6 h-6 rounded-full bg-cyan-500/20 text-cyan-400 flex items-center justify-center font-bold flex-shrink-0 text-xs border border-cyan-400/40">4</span>
+                    <p>ตอบถูกได้รับ +1 คะแนน หากตอบผิดโดน -1 คะแนน (คะแนนต่ำสุดคือ 0)</p>
+                </div>
+            </div>
+
+            <div class="mt-5 text-center">
+                <button onclick="toggleHowToPlayModal(false)" class="btn-interact bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-kanit font-extrabold px-6 py-2 rounded-xl text-xs sm:text-sm shadow-lg">
+                    เข้าใจแล้ว!
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Screen 3: Game Over Overlay -->
+    <div id="gameover-screen" class="hidden absolute inset-0 z-30 flex items-center justify-center p-3 bg-slate-950/85 backdrop-blur-md">
+        <div class="glass-panel w-full max-w-md rounded-2xl p-6 border border-cyan-400/50 shadow-2xl text-center relative overflow-hidden my-auto">
+            
+            <div class="w-16 h-16 mx-auto rounded-2xl bg-cyan-500/20 border border-cyan-400/60 flex items-center justify-center text-cyan-300 text-3xl mb-2 shadow-lg glow-cyan animate-pulse-glow">
+                <i class="fa-solid fa-award"></i>
+            </div>
+
+            <h2 class="font-kanit font-black text-2xl sm:text-3xl text-white mb-0.5">
+                ภารกิจเสร็จสิ้น!
+            </h2>
+            <p class="text-slate-300 text-xs mb-3">สรุปผลงานการคิดแก้ปัญหาของหุ่นยนต์</p>
+
+            <!-- Rank Title Badge -->
+            <div class="bg-gradient-to-r from-blue-900/60 via-cyan-900/60 to-indigo-900/60 border border-cyan-400/60 rounded-xl p-3 mb-4 shadow-inner">
+                <div class="text-[10px] text-cyan-300 font-semibold mb-0.5 uppercase tracking-wider">ระดับนักคิดที่ได้รับ</div>
+                <div id="go-rank-title" class="font-kanit font-extrabold text-xl sm:text-2xl text-yellow-400 drop-shadow">
+                    นักเขียนโปรแกรมตัวน้อย
+                </div>
+            </div>
+
+            <!-- Stats Grid -->
+            <div class="grid grid-cols-3 gap-2 mb-4">
+                <div class="bg-slate-900/80 border border-slate-700 p-2.5 rounded-xl">
+                    <div class="text-[10px] text-slate-400 mb-0.5">คะแนนรวม</div>
+                    <div id="go-score" class="font-kanit font-extrabold text-xl text-yellow-400">0</div>
+                </div>
+                <div class="bg-slate-900/80 border border-slate-700 p-2.5 rounded-xl">
+                    <div class="text-[10px] text-slate-400 mb-0.5">ตอบถูก</div>
+                    <div id="go-correct" class="font-kanit font-extrabold text-xl text-emerald-400">0</div>
+                </div>
+                <div class="bg-slate-900/80 border border-slate-700 p-2.5 rounded-xl">
+                    <div class="text-[10px] text-slate-400 mb-0.5">ตอบผิด</div>
+                    <div id="go-wrong" class="font-kanit font-extrabold text-xl text-rose-400">0</div>
+                </div>
+            </div>
+
+            <!-- Leaderboard Rank Info -->
+            <p id="go-leaderboard-pos" class="text-cyan-300 font-semibold text-xs mb-5">
+                🎉 ติดอันดับใน Leaderboard!
+            </p>
+
+            <!-- Buttons -->
+            <div class="flex flex-col sm:flex-row gap-2">
+                <button onclick="startGame()" class="btn-interact flex-1 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-kanit font-extrabold text-sm py-2.5 rounded-xl shadow-lg border border-cyan-300/40">
+                    <i class="fa-solid fa-rotate-right mr-1"></i> เล่นอีกครั้ง
+                </button>
+                <button onclick="returnToHome()" class="btn-interact bg-slate-800 hover:bg-slate-700 border border-slate-600 text-cyan-300 font-kanit font-bold text-sm px-5 py-2.5 rounded-xl">
+                    <i class="fa-solid fa-house mr-1"></i> หน้าแรก
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Audio Synthesizer Class using Web Audio API
+        class SoundEngine {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            playTone(freq, type = 'sine', duration = 0.1, gainValue = 0.1) {
+                if (this.muted) return;
+                this.init();
+                try {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+                    gain.gain.setValueAtTime(gainValue, this.ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, this.ctx.currentTime + duration);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start();
+                    osc.stop(this.ctx.currentTime + duration);
+                } catch (e) {
+                    console.warn('Audio playback error', e);
+                }
+            }
+
+            playClick() { this.playTone(600, 'triangle', 0.05, 0.15); }
+            playStep() { this.playTone(320, 'sine', 0.08, 0.12); }
+            playTurn() { this.playTone(450, 'sine', 0.1, 0.12); }
+
+            playSuccess() {
+                if (this.muted) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const notes = [523.25, 659.25, 783.99, 1046.50];
+                notes.forEach((freq, idx) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, now + idx * 0.08);
+                    gain.gain.setValueAtTime(0.2, now + idx * 0.08);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.08 + 0.25);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + idx * 0.08);
+                    osc.stop(now + idx * 0.08 + 0.25);
+                });
+            }
+
+            playError() {
+                if (this.muted) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(180, now);
+                osc.frequency.linearRampToValueAtTime(110, now + 0.3);
+                gain.gain.setValueAtTime(0.2, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.3);
+            }
+
+            playVictory() {
+                if (this.muted) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const melody = [
+                    { f: 523.25, d: 0.15 }, { f: 659.25, d: 0.15 }, { f: 783.99, d: 0.15 },
+                    { f: 1046.50, d: 0.4 }
+                ];
+                let offset = 0;
+                melody.forEach((note) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(note.f, now + offset);
+                    gain.gain.setValueAtTime(0.2, now + offset);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + offset + note.d);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + offset);
+                    osc.stop(now + offset + note.d);
+                    offset += note.d * 0.85;
+                });
+            }
+        }
+
+        const audio = new SoundEngine();
+
+        /**
+         * QUESTION BANK (10 Levels: Steps starting at 2-3 and maxing at 6)
+         * Grid Direction: 0 = North (-Y), 1 = East (+X), 2 = South (+Y), 3 = West (-X)
+         */
+        const QUESTION_BANK = [
+            // Level 1: 2-3 commands (3x3 grid)
+            {
+                gridWidth: 3, gridHeight: 3,
+                startPos: { x: 0, z: 2 }, startDir: 1, // East
+                targetPos: { x: 2, z: 2 },
+                obstacles: [], energyBoxes: [{x: 1, z: 2}],
+                options: [
+                    ['FORWARD', 'FORWARD'],                                  // 2 commands
+                    ['FORWARD', 'TURN_RIGHT', 'FORWARD'],                    // 3 commands
+                    ['TURN_LEFT', 'FORWARD', 'FORWARD']                      // 3 commands
+                ],
+                correctIndex: 0
+            },
+            // Level 2: 3-4 commands (3x3 grid)
+            {
+                gridWidth: 3, gridHeight: 3,
+                startPos: { x: 0, z: 2 }, startDir: 0, // North
+                targetPos: { x: 1, z: 1 },
+                obstacles: [], energyBoxes: [{x: 0, z: 1}],
+                options: [
+                    ['FORWARD', 'TURN_LEFT', 'FORWARD'],                     // 3 commands
+                    ['FORWARD', 'TURN_RIGHT', 'FORWARD'],                    // 3 commands (Correct)
+                    ['TURN_RIGHT', 'FORWARD', 'FORWARD', 'FORWARD']          // 4 commands
+                ],
+                correctIndex: 1
+            },
+            // Level 3: 4 commands (3x3 grid)
+            {
+                gridWidth: 3, gridHeight: 3,
+                startPos: { x: 0, z: 2 }, startDir: 0, // North
+                targetPos: { x: 1, z: 0 },
+                obstacles: [], energyBoxes: [{x: 0, z: 1}],
+                options: [
+                    ['FORWARD', 'TURN_RIGHT', 'FORWARD', 'FORWARD'],         // 4 commands
+                    ['FORWARD', 'FORWARD', 'TURN_RIGHT', 'FORWARD'],         // 4 commands (Correct)
+                    ['FORWARD', 'TURN_LEFT', 'FORWARD', 'FORWARD']           // 4 commands
+                ],
+                correctIndex: 1
+            },
+            // Level 4: 4-5 commands (4x4 grid - obstacle avoidance)
+            {
+                gridWidth: 4, gridHeight: 4,
+                startPos: { x: 0, z: 3 }, startDir: 0, // North
+                targetPos: { x: 2, z: 2 },
+                obstacles: [{ x: 0, z: 1 }], energyBoxes: [{x: 1, z: 2}],
+                options: [
+                    ['FORWARD', 'TURN_RIGHT', 'FORWARD', 'FORWARD'],         // 4 commands (Correct)
+                    ['FORWARD', 'FORWARD', 'TURN_RIGHT', 'FORWARD'],         // 4 commands
+                    ['FORWARD', 'TURN_LEFT', 'FORWARD', 'FORWARD', 'FORWARD']// 5 commands
+                ],
+                correctIndex: 0
+            },
+            // Level 5: 5 commands (4x4 grid)
+            {
+                gridWidth: 4, gridHeight: 4,
+                startPos: { x: 0, z: 3 }, startDir: 0, // North
+                targetPos: { x: 1, z: 1 },
+                obstacles: [{ x: 0, z: 1 }], energyBoxes: [{x: 1, z: 2}],
+                options: [
+                    ['FORWARD', 'TURN_RIGHT', 'FORWARD', 'TURN_LEFT', 'FORWARD'], // 5 commands (Correct)
+                    ['FORWARD', 'FORWARD', 'TURN_RIGHT', 'FORWARD', 'FORWARD'],   // 5 commands
+                    ['FORWARD', 'TURN_LEFT', 'FORWARD', 'TURN_RIGHT', 'FORWARD']  // 5 commands
+                ],
+                correctIndex: 0
+            },
+            // Level 6: 5 commands (5x5 grid)
+            {
+                gridWidth: 5, gridHeight: 5,
+                startPos: { x: 0, z: 4 }, startDir: 1, // East
+                targetPos: { x: 2, z: 3 },
+                obstacles: [{ x: 2, z: 4 }], energyBoxes: [{x: 1, z: 4}],
+                options: [
+                    ['FORWARD', 'TURN_RIGHT', 'FORWARD', 'TURN_LEFT', 'FORWARD'], // 5 commands
+                    ['FORWARD', 'TURN_LEFT', 'FORWARD', 'TURN_RIGHT', 'FORWARD'], // 5 commands (Correct)
+                    ['FORWARD', 'FORWARD', 'FORWARD', 'TURN_LEFT', 'FORWARD']     // 5 commands
+                ],
+                correctIndex: 1
+            },
+            // Level 7: 5-6 commands (5x5 grid)
+            {
+                gridWidth: 5, gridHeight: 5,
+                startPos: { x: 0, z: 4 }, startDir: 0, // North
+                targetPos: { x: 2, z: 2 },
+                obstacles: [{ x: 0, z: 2 }], energyBoxes: [{x: 1, z: 3}],
+                options: [
+                    ['FORWARD', 'TURN_RIGHT', 'FORWARD', 'FORWARD', 'TURN_LEFT', 'FORWARD'], // 6 commands (Correct)
+                    ['FORWARD', 'FORWARD', 'FORWARD', 'TURN_RIGHT', 'FORWARD', 'FORWARD'],   // 6 commands
+                    ['FORWARD', 'TURN_RIGHT', 'FORWARD', 'TURN_LEFT', 'FORWARD']             // 5 commands
+                ],
+                correctIndex: 0
+            },
+            // Level 8: 6 commands (5x5 grid)
+            {
+                gridWidth: 5, gridHeight: 5,
+                startPos: { x: 4, z: 4 }, startDir: 3, // West
+                targetPos: { x: 2, z: 2 },
+                obstacles: [{ x: 2, z: 4 }], energyBoxes: [{x: 3, z: 4}],
+                options: [
+                    ['FORWARD', 'FORWARD', 'TURN_RIGHT', 'FORWARD', 'FORWARD', 'TURN_LEFT'], // 6 commands
+                    ['FORWARD', 'TURN_RIGHT', 'FORWARD', 'FORWARD', 'TURN_LEFT', 'FORWARD'], // 6 commands (Correct)
+                    ['FORWARD', 'TURN_LEFT', 'FORWARD', 'FORWARD', 'TURN_RIGHT', 'FORWARD']  // 6 commands
+                ],
+                correctIndex: 1
+            },
+            // Level 9: 5-6 commands (5x5 grid)
+            {
+                gridWidth: 5, gridHeight: 5,
+                startPos: { x: 0, z: 2 }, startDir: 1, // East
+                targetPos: { x: 2, z: 0 },
+                obstacles: [{ x: 1, z: 2 }], energyBoxes: [{x: 0, z: 1}],
+                options: [
+                    ['FORWARD', 'FORWARD', 'TURN_LEFT', 'FORWARD', 'FORWARD', 'TURN_RIGHT'], // 6 commands
+                    ['TURN_LEFT', 'FORWARD', 'FORWARD', 'TURN_RIGHT', 'FORWARD', 'FORWARD'], // 6 commands (Correct)
+                    ['FORWARD', 'TURN_LEFT', 'FORWARD', 'FORWARD', 'FORWARD']                 // 5 commands
+                ],
+                correctIndex: 1
+            },
+            // Level 10: 6 commands (5x5 grid - Final Challenge)
+            {
+                gridWidth: 5, gridHeight: 5,
+                startPos: { x: 2, z: 4 }, startDir: 0, // North
+                targetPos: { x: 3, z: 1 },
+                obstacles: [{ x: 2, z: 3 }, { x: 1, z: 2 }], energyBoxes: [{x: 3, z: 3}],
+                options: [
+                    ['FORWARD', 'FORWARD', 'TURN_RIGHT', 'FORWARD', 'FORWARD', 'FORWARD'],   // 6 commands
+                    ['TURN_RIGHT', 'FORWARD', 'TURN_LEFT', 'FORWARD', 'FORWARD', 'FORWARD'],   // 6 commands (Correct)
+                    ['TURN_LEFT', 'FORWARD', 'TURN_RIGHT', 'FORWARD', 'FORWARD', 'TURN_RIGHT'] // 6 commands
+                ],
+                correctIndex: 1
+            }
+        ];
+
+        const STATES = {
+            START_SCREEN: 'START_SCREEN',
+            PLAYING: 'PLAYING',
+            ROBOT_ANIMATING: 'ROBOT_ANIMATING',
+            QUESTION_RESULT: 'QUESTION_RESULT',
+            GAME_OVER: 'GAME_OVER'
+        };
+
+        let currentState = STATES.START_SCREEN;
+        let playerName = "นักคิดน้อย";
+        let score = 0;
+        let currentQuestionIdx = 0;
+        let correctCount = 0;
+        let wrongCount = 0;
+
+        const LEADERBOARD_KEY = 'codingRobotMazeLeaderboard';
+
+        // 2D Canvas Graphics System
+        let canvas, ctx;
+        let animationClock = 0;
+
+        // Current Maze State
+        let currentLevelConfig = null;
+        let robotState = {
+            x: 0, z: 0, dir: 0,
+            renderX: 0, renderZ: 0, renderDir: 0,
+            bumpOffset: { x: 0, z: 0 }
+        };
+
+        function init2DCanvas() {
+            canvas = document.getElementById('game2dCanvas');
+            ctx = canvas.getContext('2d');
+            resizeCanvas();
+            window.addEventListener('resize', resizeCanvas);
+            requestAnimationFrame(renderLoop);
+        }
+
+        function resizeCanvas() {
+            const container = document.getElementById('canvas-container');
+            if (!container) return;
+            const style = getComputedStyle(container);
+            const w = parseFloat(style.width) - 32;
+            const h = parseFloat(style.height) - 160;
+            const size = Math.max(280, Math.min(w, h, 600));
+
+            canvas.width = size;
+            canvas.height = size;
+            drawCurrentScene();
+        }
+
+        function renderLoop() {
+            animationClock += 0.04;
+            drawCurrentScene();
+            requestAnimationFrame(renderLoop);
+        }
+
+        function drawCurrentScene() {
+            if (!ctx || !canvas) return;
+            const w = canvas.width;
+            const h = canvas.height;
+
+            // Clear Background
+            ctx.clearRect(0, 0, w, h);
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(0, 0, w, h);
+
+            if (!currentLevelConfig) return;
+
+            const cols = currentLevelConfig.gridWidth;
+            const rows = currentLevelConfig.gridHeight;
+            const padding = 20;
+            const gridAreaSize = Math.min(w, h) - padding * 2;
+            const tileSize = gridAreaSize / Math.max(cols, rows);
+
+            const startX = (w - cols * tileSize) / 2;
+            const startY = (h - rows * tileSize) / 2;
+
+            // Draw Grid Tiles
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    const tx = startX + c * tileSize;
+                    const ty = startY + r * tileSize;
+
+                    const isStart = (c === currentLevelConfig.startPos.x && r === currentLevelConfig.startPos.z);
+                    const isTarget = (c === currentLevelConfig.targetPos.x && r === currentLevelConfig.targetPos.z);
+                    const isAlternate = (c + r) % 2 === 0;
+
+                    // Tile Background
+                    if (isStart) ctx.fillStyle = '#0284c7';
+                    else if (isTarget) ctx.fillStyle = '#15803d';
+                    else ctx.fillStyle = isAlternate ? '#1e293b' : '#111827';
+
+                    ctx.fillRect(tx + 2, ty + 2, tileSize - 4, tileSize - 4);
+
+                    // Tile Border Glow
+                    ctx.strokeStyle = '#38bdf8';
+                    ctx.lineWidth = 1.5;
+                    ctx.strokeRect(tx + 2, ty + 2, tileSize - 4, tileSize - 4);
+
+                    // Label "START" or "FLAG"
+                    ctx.font = `bold ${Math.max(10, tileSize * 0.16)}px Kanit`;
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    if (isStart) {
+                        ctx.fillStyle = '#ffffff';
+                        ctx.fillText('จุดเริ่ม', tx + tileSize / 2, ty + tileSize * 0.85);
+                    }
+                }
+            }
+
+            // Draw Obstacles (Red Glowing Barriers)
+            currentLevelConfig.obstacles.forEach(obs => {
+                const ox = startX + obs.x * tileSize + tileSize * 0.1;
+                const oy = startY + obs.z * tileSize + tileSize * 0.1;
+                const size = tileSize * 0.8;
+
+                ctx.fillStyle = '#f43f5e';
+                ctx.beginPath();
+                ctx.roundRect(ox, oy, size, size, 8);
+                ctx.fill();
+
+                ctx.strokeStyle = '#fda4af';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                // Danger Icon / Cross Lines
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.moveTo(ox + size * 0.3, oy + size * 0.3);
+                ctx.lineTo(ox + size * 0.7, oy + size * 0.7);
+                ctx.moveTo(ox + size * 0.7, oy + size * 0.3);
+                ctx.lineTo(ox + size * 0.3, oy + size * 0.7);
+                ctx.stroke();
+            });
+
+            // Draw Energy Boxes
+            currentLevelConfig.energyBoxes.forEach(box => {
+                const bx = startX + (box.x + 0.5) * tileSize;
+                const by = startY + (box.z + 0.5) * tileSize + Math.sin(animationClock * 3) * 3;
+                const size = tileSize * 0.25;
+
+                ctx.save();
+                ctx.translate(bx, by);
+                ctx.rotate(animationClock);
+                ctx.fillStyle = '#facc15';
+                ctx.fillRect(-size / 2, -size / 2, size, size);
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(-size / 2, -size / 2, size, size);
+                ctx.restore();
+            });
+
+            // Draw Target Flag
+            const flagX = startX + (currentLevelConfig.targetPos.x + 0.5) * tileSize;
+            const flagY = startY + (currentLevelConfig.targetPos.y + 0.5) * tileSize;
+            drawFlag(flagX, flagY, tileSize);
+
+            // Draw Robot Sprite
+            const rx = startX + (robotState.renderX + 0.5) * tileSize + robotState.bumpOffset.x * tileSize;
+            const ry = startY + (robotState.renderZ + 0.5) * tileSize + robotState.bumpOffset.z * tileSize;
+            drawRobot(rx, ry, tileSize, robotState.renderDir);
+        }
+
+        function drawRobot(x, y, tileSize, dir) {
+            const size = tileSize * 0.72;
+            ctx.save();
+            ctx.translate(x, y);
+
+            // Rotation angle mapping: 0=North(-90°), 1=East(0°), 2=South(90°), 3=West(180°)
+            const angles = [-Math.PI / 2, 0, Math.PI / 2, Math.PI];
+            ctx.rotate(angles[dir]);
+
+            // Shadow
+            ctx.fillStyle = 'rgba(0,0,0,0.3)';
+            ctx.beginPath();
+            ctx.arc(0, 4, size * 0.45, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Main Robot Outer Body
+            ctx.fillStyle = '#0284c7';
+            ctx.beginPath();
+            ctx.roundRect(-size * 0.4, -size * 0.4, size * 0.8, size * 0.8, size * 0.2);
+            ctx.fill();
+
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+
+            // Robot Eyes / Face Screen
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath();
+            ctx.roundRect(-size * 0.25, -size * 0.3, size * 0.5, size * 0.35, size * 0.1);
+            ctx.fill();
+
+            // Cyan Glowing Eyes
+            ctx.fillStyle = '#00ffff';
+            ctx.beginPath();
+            ctx.arc(-size * 0.12, -size * 0.12, size * 0.08, 0, Math.PI * 2);
+            ctx.arc(size * 0.12, -size * 0.12, size * 0.08, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Direction Arrow Indicator on Nose
+            ctx.fillStyle = '#facc15';
+            ctx.beginPath();
+            ctx.moveTo(size * 0.35, 0);
+            ctx.lineTo(size * 0.15, -size * 0.18);
+            ctx.lineTo(size * 0.15, size * 0.18);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.restore();
+        }
+
+        function drawFlag(x, y, tileSize) {
+            const size = tileSize * 0.65;
+            ctx.save();
+            ctx.translate(x, y);
+
+            // Pole
+            ctx.strokeStyle = '#e2e8f0';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(-size * 0.2, size * 0.4);
+            ctx.lineTo(-size * 0.2, -size * 0.4);
+            ctx.stroke();
+
+            // Waving Flag Banner
+            const wave = Math.sin(animationClock * 4) * 4;
+            ctx.fillStyle = '#facc15';
+            ctx.beginPath();
+            ctx.moveTo(-size * 0.2, -size * 0.4);
+            ctx.lineTo(size * 0.35 + wave * 0.2, -size * 0.2);
+            ctx.lineTo(-size * 0.2, 0);
+            ctx.closePath();
+            ctx.fill();
+
+            // Gold Star on Flag
+            ctx.fillStyle = '#ffffff';
+            ctx.font = `bold ${size * 0.3}px Kanit`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('★', -size * 0.02, -size * 0.2);
+
+            ctx.restore();
+        }
+
+        function loadMazeLevel(questionIdx) {
+            const q = QUESTION_BANK[questionIdx];
+            currentLevelConfig = q;
+
+            robotState = {
+                x: q.startPos.x,
+                z: q.startPos.z,
+                dir: q.startDir,
+                renderX: q.startPos.x,
+                renderZ: q.startPos.z,
+                renderDir: q.startDir,
+                bumpOffset: { x: 0, z: 0 }
+            };
+
+            resizeCanvas();
+        }
+
+        async function runRobotSequence(sequenceCommands) {
+            currentState = STATES.ROBOT_ANIMATING;
+            disableOptionButtons(true);
+
+            const q = QUESTION_BANK[currentQuestionIdx];
+            let curX = q.startPos.x;
+            let curZ = q.startPos.z;
+            let curDir = q.startDir;
+
+            let hasCrashed = false;
+
+            for (let i = 0; i < sequenceCommands.length; i++) {
+                const cmd = sequenceCommands[i];
+
+                if (cmd === 'TURN_LEFT') {
+                    curDir = (curDir + 3) % 4;
+                    audio.playTurn();
+                    await animateRobotRotation(curDir);
+                } else if (cmd === 'TURN_RIGHT') {
+                    curDir = (curDir + 1) % 4;
+                    audio.playTurn();
+                    await animateRobotRotation(curDir);
+                } else if (cmd === 'FORWARD') {
+                    let nextX = curX;
+                    let nextZ = curZ;
+                    if (curDir === 0) nextZ -= 1;
+                    else if (curDir === 1) nextX += 1;
+                    else if (curDir === 2) nextZ += 1;
+                    else if (curDir === 3) nextX -= 1;
+
+                    if (nextX < 0 || nextX >= q.gridWidth || nextZ < 0 || nextZ >= q.gridHeight) {
+                        hasCrashed = true;
+                        await animateRobotBump(curDir);
+                        break;
+                    }
+
+                    const isObstacle = q.obstacles.some(obs => obs.x === nextX && obs.z === nextZ);
+                    if (isObstacle) {
+                        hasCrashed = true;
+                        await animateRobotBump(curDir);
+                        break;
+                    }
+
+                    curX = nextX;
+                    curZ = nextZ;
+                    audio.playStep();
+                    await animateRobotMoveTo(curX, curZ);
+                }
+
+                await delay(180);
+            }
+
+            const reachedTarget = (!hasCrashed && curX === q.targetPos.x && curZ === q.targetPos.z);
+            handleAnswerResult(reachedTarget);
+        }
+
+        function animateRobotRotation(targetDir) {
+            return new Promise(resolve => {
+                const duration = 220;
+                const startTime = performance.now();
+                const startDir = robotState.renderDir;
+
+                function step(now) {
+                    const elapsed = now - startTime;
+                    const progress = Math.min(elapsed / duration, 1);
+                    robotState.renderDir = targetDir;
+
+                    if (progress < 1) {
+                        requestAnimationFrame(step);
+                    } else {
+                        robotState.renderDir = targetDir;
+                        resolve();
+                    }
+                }
+                requestAnimationFrame(step);
+            });
+        }
+
+        function animateRobotMoveTo(gx, gz) {
+            return new Promise(resolve => {
+                const startX = robotState.renderX;
+                const startZ = robotState.renderZ;
+                const duration = 260;
+                const startTime = performance.now();
+
+                function step(now) {
+                    const elapsed = now - startTime;
+                    const progress = Math.min(elapsed / duration, 1);
+                    const ease = progress * (2 - progress);
+
+                    robotState.renderX = startX + (gx - startX) * ease;
+                    robotState.renderZ = startZ + (gz - startZ) * ease;
+
+                    if (progress < 1) {
+                        requestAnimationFrame(step);
+                    } else {
+                        robotState.renderX = gx;
+                        robotState.renderZ = gz;
+                        resolve();
+                    }
+                }
+                requestAnimationFrame(step);
+            });
+        }
+
+        function animateRobotBump(dir) {
+            return new Promise(resolve => {
+                audio.playError();
+                let dx = 0, dz = 0;
+                if (dir === 0) dz = -0.25;
+                else if (dir === 1) dx = 0.25;
+                else if (dir === 2) dz = 0.25;
+                else if (dir === 3) dx = -0.25;
+
+                const duration = 200;
+                const startTime = performance.now();
+
+                function step(now) {
+                    const elapsed = now - startTime;
+                    const progress = Math.min(elapsed / duration, 1);
+                    const bounce = Math.sin(progress * Math.PI * 2);
+
+                    robotState.bumpOffset.x = dx * bounce;
+                    robotState.bumpOffset.z = dz * bounce;
+
+                    if (progress < 1) {
+                        requestAnimationFrame(step);
+                    } else {
+                        robotState.bumpOffset = { x: 0, z: 0 };
+                        resolve();
+                    }
+                }
+                requestAnimationFrame(step);
+            });
+        }
+
+        function delay(ms) {
+            return new Promise(resolve => setTimeout(resolve, ms));
+        }
+
+        function selectAnswer(optionIndex) {
+            if (currentState !== STATES.PLAYING) return;
+            audio.playClick();
+
+            const q = QUESTION_BANK[currentQuestionIdx];
+            const selectedSeq = q.options[optionIndex];
+
+            const btn = document.getElementById(`btn-option-${optionIndex}`);
+            if (btn) {
+                btn.classList.add('border-cyan-400', 'bg-cyan-500/20');
+            }
+
+            runRobotSequence(selectedSeq);
+        }
+
+        function disableOptionButtons(disabled) {
+            for (let i = 0; i < 3; i++) {
+                const btn = document.getElementById(`btn-option-${i}`);
+                if (btn) {
+                    btn.disabled = disabled;
+                    if (disabled) {
+                        btn.classList.add('opacity-70', 'cursor-not-allowed');
+                    } else {
+                        btn.classList.remove('opacity-70', 'cursor-not-allowed', 'border-cyan-400', 'bg-cyan-500/20', 'border-emerald-500', 'border-rose-500', 'bg-emerald-500/20', 'bg-rose-500/20');
+                    }
+                }
+            }
+        }
+
+        function handleAnswerResult(isCorrect) {
+            currentState = STATES.QUESTION_RESULT;
+            const banner = document.getElementById('result-banner');
+            const bannerText = document.getElementById('result-text');
+
+            banner.classList.remove('hidden', 'bg-emerald-600', 'bg-rose-600', 'glow-green', 'glow-red');
+
+            if (isCorrect) {
+                score += 1;
+                correctCount += 1;
+                audio.playSuccess();
+
+                banner.classList.add('bg-emerald-600', 'glow-green', 'text-white');
+                bannerText.innerText = "✨ อัลกอริทึมถูกต้อง! (+1 คะแนน)";
+            } else {
+                score = Math.max(0, score - 1);
+                wrongCount += 1;
+                audio.playError();
+
+                banner.classList.add('bg-rose-600', 'glow-red', 'text-white');
+                bannerText.innerText = "❌ ลำดับคำสั่งยังไม่ถูกต้อง (-1 คะแนน)";
+            }
+
+            document.getElementById('display-score').innerText = score;
+
+            setTimeout(() => {
+                banner.classList.add('hidden');
+
+                currentQuestionIdx += 1;
+                if (currentQuestionIdx < QUESTION_BANK.length) {
+                    displayQuestion(currentQuestionIdx);
+                } else {
+                    endGame();
+                }
+            }, 1200);
+        }
+
+        function displayQuestion(index) {
+            currentState = STATES.PLAYING;
+            disableOptionButtons(false);
+
+            const q = QUESTION_BANK[index];
+
+            document.getElementById('display-question-num').innerText = `${index + 1} / ${QUESTION_BANK.length}`;
+            document.getElementById('question-progress-bar').style.width = `${((index + 1) / QUESTION_BANK.length) * 100}%`;
+
+            for (let i = 0; i < 3; i++) {
+                const seqContainer = document.getElementById(`sequence-display-${i}`);
+                seqContainer.innerHTML = '';
+
+                const seq = q.options[i];
+                seq.forEach(cmd => {
+                    const badge = document.createElement('span');
+                    badge.className = 'step-badge ';
+                    if (cmd === 'FORWARD') {
+                        badge.className += 'bg-blue-600/80 text-cyan-200 border border-blue-400/50';
+                        badge.innerHTML = '<i class="fa-solid fa-arrow-up mr-0.5 text-[8px]"></i>เดินหน้า';
+                    } else if (cmd === 'TURN_LEFT') {
+                        badge.className += 'bg-amber-600/80 text-yellow-200 border border-amber-400/50';
+                        badge.innerHTML = '<i class="fa-solid fa-rotate-left mr-0.5 text-[8px]"></i>เลี้ยวซ้าย';
+                    } else if (cmd === 'TURN_RIGHT') {
+                        badge.className += 'bg-purple-600/80 text-purple-200 border border-purple-400/50';
+                        badge.innerHTML = '<i class="fa-solid fa-rotate-right mr-0.5 text-[8px]"></i>เลี้ยวขวา';
+                    }
+                    seqContainer.appendChild(badge);
+                });
+            }
+
+            loadMazeLevel(index);
+        }
+
+        function startGame() {
+            audio.playClick();
+            const inputVal = document.getElementById('player-name-input').value.trim();
+            playerName = inputVal !== "" ? inputVal : "นักคิดน้อย";
+
+            document.getElementById('display-player-name').innerText = playerName;
+
+            score = 0;
+            currentQuestionIdx = 0;
+            correctCount = 0;
+            wrongCount = 0;
+            document.getElementById('display-score').innerText = score;
+
+            document.getElementById('start-screen').classList.add('hidden');
+            document.getElementById('gameover-screen').classList.add('hidden');
+            document.getElementById('game-header').classList.remove('hidden');
+            document.getElementById('options-container').classList.remove('hidden');
+
+            displayQuestion(0);
+        }
+
+        function returnToHome() {
+            audio.playClick();
+            document.getElementById('gameover-screen').classList.add('hidden');
+            document.getElementById('game-header').classList.add('hidden');
+            document.getElementById('options-container').classList.add('hidden');
+            document.getElementById('start-screen').classList.remove('hidden');
+            
+            currentState = STATES.START_SCREEN;
+            renderStartLeaderboard();
+        }
+
+        function endGame() {
+            currentState = STATES.GAME_OVER;
+            audio.playVictory();
+
+            let rankTitle = "นักสำรวจคำสั่ง";
+            if (correctCount >= 7) {
+                rankTitle = "นักเขียนโปรแกรมตัวน้อย 🌟";
+            } else if (correctCount >= 5) {
+                rankTitle = "นักออกแบบอัลกอริทึม 💡";
+            } else if (correctCount >= 3) {
+                rankTitle = "นักแก้ปัญหาฝึกหัด 🛠️";
+            }
+
+            document.getElementById('go-rank-title').innerText = rankTitle;
+            document.getElementById('go-score').innerText = score;
+            document.getElementById('go-correct').innerText = correctCount;
+            document.getElementById('go-wrong').innerText = wrongCount;
+
+            saveToLeaderboard(playerName, score, correctCount, wrongCount);
+
+            document.getElementById('options-container').classList.add('hidden');
+            document.getElementById('gameover-screen').classList.remove('hidden');
+        }
+
+        function getLeaderboard() {
+            try {
+                const data = localStorage.getItem(LEADERBOARD_KEY);
+                return data ? JSON.parse(data) : [];
+            } catch (e) {
+                return [];
+            }
+        }
+
+        function saveToLeaderboard(name, sc, corr, wrg) {
+            const list = getLeaderboard();
+            const newEntry = {
+                name: name,
+                score: sc,
+                correct: corr,
+                wrong: wrg,
+                timestamp: Date.now(),
+                dateStr: new Date().toLocaleDateString('th-TH', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+            };
+
+            list.push(newEntry);
+
+            list.sort((a, b) => {
+                if (b.score !== a.score) return b.score - a.score;
+                if (b.correct !== a.correct) return b.correct - a.correct;
+                return a.timestamp - b.timestamp;
+            });
+
+            const top10 = list.slice(0, 10);
+            try {
+                localStorage.setItem(LEADERBOARD_KEY, JSON.stringify(top10));
+            } catch (e) {
+                console.warn('LocalStorage error', e);
+            }
+
+            const rankIndex = top10.findIndex(item => item.timestamp === newEntry.timestamp);
+            const posText = document.getElementById('go-leaderboard-pos');
+            if (rankIndex !== -1) {
+                posText.innerText = `🏆 คุณติดอันดับที่ ${rankIndex + 1} บน ตารางคะแนนยอดเยี่ยม!`;
+            } else {
+                posText.innerText = `พยายามอีกนิดเพื่อติด Top 10 นะครับ!`;
+            }
+        }
+
+        function renderStartLeaderboard() {
+            const list = getLeaderboard();
+            const container = document.getElementById('start-leaderboard-list');
+            container.innerHTML = '';
+
+            if (list.length === 0) {
+                container.innerHTML = `<div class="text-center text-slate-500 text-xs py-2">ยังไม่มีข้อมูลอันดับ ร่วมเล่นเป็นคนแรกเลย!</div>`;
+                return;
+            }
+
+            list.forEach((item, idx) => {
+                const row = document.createElement('div');
+                row.className = 'flex items-center justify-between bg-slate-900/60 border border-slate-800 rounded-lg px-2.5 py-1 text-xs';
+                
+                let rankBadge = `<span class="w-4 font-bold text-slate-400">${idx + 1}.</span>`;
+                if (idx === 0) rankBadge = `<span class="w-4 text-yellow-400 font-bold"><i class="fa-solid fa-crown"></i></span>`;
+                else if (idx === 1) rankBadge = `<span class="w-4 text-slate-300 font-bold">2.</span>`;
+                else if (idx === 2) rankBadge = `<span class="w-4 text-amber-600 font-bold">3.</span>`;
+
+                row.innerHTML = `
+                    <div class="flex items-center gap-1.5 overflow-hidden">
+                        ${rankBadge}
+                        <span class="font-bold text-slate-200 truncate max-w-[110px]">${escapeHtml(item.name)}</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-slate-400 text-[10px]">${item.dateStr || ''}</span>
+                        <span class="font-extrabold text-yellow-400">${item.score} คะแนน</span>
+                    </div>
+                `;
+                container.appendChild(row);
+            });
+        }
+
+        function escapeHtml(str) {
+            return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        }
+
+        function toggleHowToPlayModal(show) {
+            audio.playClick();
+            const modal = document.getElementById('howto-modal');
+            if (show) modal.classList.remove('hidden');
+            else modal.classList.add('hidden');
+        }
+
+        document.getElementById('btn-toggle-sound').addEventListener('click', () => {
+            audio.muted = !audio.muted;
+            const soundIcon = document.getElementById('sound-icon');
+            if (audio.muted) {
+                soundIcon.className = 'fa-solid fa-volume-xmark text-rose-400';
+            } else {
+                soundIcon.className = 'fa-solid fa-volume-high text-cyan-300';
+                audio.playClick();
+            }
+        });
+
+        window.addEventListener('keydown', (e) => {
+            if (currentState !== STATES.PLAYING) return;
+            if (e.key === '1') selectAnswer(0);
+            else if (e.key === '2') selectAnswer(1);
+            else if (e.key === '3') selectAnswer(2);
+        });
+
+        window.onload = function () {
+            init2DCanvas();
+            renderStartLeaderboard();
+        };
+    </script>
+</body>
+</html>
